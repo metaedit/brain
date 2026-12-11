@@ -1,0 +1,999 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brain</title>
+<meta name="claude:search" content="Brain es la app interna de MetaEdit para ver las membresías de la comunidad y las sesiones en vivo. Muestra cuántos miembros están activos, quién falta vincular Discord, quién tiene un pago vencido, una tabla de membresías editable como una base de datos de Notion (nombre, correo, estado, pagos, Discord, notas y propiedades nuevas), y un calendario mensual de sesiones en vivo donde cada sesión se abre como una página con propiedades (fecha, publicación, Drive, material) y un contenido editable que se guarda solo; también se pueden crear y eliminar sesiones. Panel de control negro y blanco con un bloque verde menta, parecido a un CRM o al calendario de Notion.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE work: un panel interno que se lee de un vistazo
+   IDEA el tablero de control de una comunidad por suscripción: quién está dentro, quién necesita algo
+   PICTURE la franja menta con el número de activos y la barra de estados que reparte a todos los miembros
+   COLOUR blanco y negro, menta #b8f5d0 para lo que está bien, coral #ff6f59 para lo que necesita acción
+   TYPE Space Grotesk 700 para títulos y cifras, Inter para el resto
+   LAYOUT barra superior con pestañas; menta a la izquierda y lista a la derecha; en el teléfono, menta arriba y lista debajo */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0b0b);--ink:light-dark(#0b0b0b,#f2f2f2);--soft:light-dark(#5b5b5b,#a6a6a6);--line:light-dark(#e4e4e4,#262626);--panel:light-dark(#f6f6f6,#151515);--mint:#b8f5d0;--mint-ink:#0b3b22;--coral:#ff6f59;--amber:light-dark(#8a5a00,#f2c66b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.num{font-family:"Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px max(4vw,16px);border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:3}
+.logo{font:700 22px/1 "Space Grotesk",sans-serif;letter-spacing:-.03em;margin-right:auto;display:flex;align-items:center;gap:10px}
+.logo i{width:14px;height:14px;border-radius:4px;background:var(--mint);display:inline-block}
+.tabs{display:flex;gap:4px;flex-wrap:wrap}
+.tabs button{border:1px solid transparent;background:none;border-radius:999px;padding:9px 16px;font-weight:600;cursor:pointer;min-height:44px}
+.tabs button[aria-current=page]{background:var(--ink);color:var(--bg)}
+.sync{font-size:13px;color:var(--soft);display:flex;align-items:center;gap:10px}
+.btn{border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:9px 14px;font-weight:600;cursor:pointer;min-height:44px}
+.btn:hover{background:var(--panel)}
+main{padding:clamp(20px,3vw,36px) max(4vw,16px) 64px;max-width:1240px;margin:0 auto}
+.grid{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,2fr);gap:28px;align-items:start}
+.field{background:var(--mint);color:var(--mint-ink);border-radius:18px;padding:28px;display:grid;gap:18px;position:sticky;top:96px}
+.field .big{font:700 clamp(64px,9vw,104px)/.95 "Space Grotesk",sans-serif;letter-spacing:-.04em}
+.field p{margin:0}
+.stack-bar{display:flex;height:18px;border-radius:6px;overflow:hidden;background:rgba(11,59,34,.12)}
+.stack-bar span{display:block;height:100%}
+.legend{display:grid;gap:6px;font-size:14px}
+.legend button{all:unset;display:flex;align-items:center;gap:10px;cursor:pointer;padding:4px 6px;margin:0 -6px;border-radius:8px}
+.legend button:hover,.legend button[aria-pressed=true]{background:rgba(11,59,34,.1)}
+.legend b{margin-left:auto;font-variant-numeric:tabular-nums}
+.dot{width:10px;height:10px;border-radius:3px;flex:none}
+.dash{display:grid;grid-template-columns:minmax(0,380px) minmax(0,1fr);gap:20px;align-items:start;margin-bottom:26px}
+.dash .field{position:static}
+@media(max-width:860px){.dash{grid-template-columns:1fr}}
+.dash .avisos{display:grid;gap:12px;align-content:start}
+.dash .avisos .alert{margin:0}
+.alert button.lnk{all:unset;cursor:pointer;text-decoration:underline;font-size:14px;justify-self:start}
+.nt-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.nt-tools input[type=search]{flex:1 1 240px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;background:var(--bg);color:var(--ink);min-height:44px}
+.nueva-col{display:flex;gap:8px;flex-wrap:wrap;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px;margin-bottom:10px;background:var(--panel)}
+.nueva-col input,.nueva-col select{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:16px;background:var(--bg);color:var(--ink);min-height:40px}
+.nt-wrap{overflow:auto;max-height:72vh;border:1px solid var(--line);border-radius:12px}
+table.nt{border-collapse:separate;border-spacing:0;font-size:14px;width:max-content;min-width:100%}
+.nt th{position:sticky;top:0;z-index:2;background:var(--panel);font-weight:500;color:var(--soft);font-size:13px;padding:8px 10px;border-bottom:1px solid var(--line);border-right:1px solid var(--line);text-align:left;white-space:nowrap}
+.nt th .ico{display:inline-block;width:1.4em;opacity:.7;font-size:12px}
+.nt th .x{all:unset;cursor:pointer;margin-left:6px;opacity:0;padding:0 4px;border-radius:4px}
+.nt th:hover .x,.nt th .x:focus-visible{opacity:.8}
+.nt th .x:hover{background:var(--line)}
+.nt th.mas{padding:0}.nt th.mas button{all:unset;cursor:pointer;display:block;padding:8px 14px;font-size:16px}
+.nt th.mas button:hover{background:var(--line)}
+.nt td{padding:0;border-bottom:1px solid var(--line);border-right:1px solid var(--line);vertical-align:top;background:var(--bg)}
+.nt td .v{display:block;padding:8px 10px;min-height:36px;min-width:130px;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:text}
+.nt td.largo .v{min-width:220px;max-width:280px}
+.nt th .ord{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:2px;border-radius:4px;padding:2px 4px;margin:-2px -4px}
+.nt th .ord:hover,.nt th .ord:focus-visible{background:var(--line)}
+.nt th .flecha{font-size:11px;color:var(--ink);margin-left:3px}
+.filtros{display:flex;flex-direction:column;gap:8px;margin:0 0 12px;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.filtros .fila{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.filtros .fila span.y{font-size:13px;color:var(--soft);min-width:3.6em}
+.filtros select,.filtros input{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font:inherit;font-size:14px;background:var(--bg);color:var(--ink);min-height:38px}
+.filtros input{flex:1 1 160px}
+.filtros .quitar{all:unset;cursor:pointer;padding:6px 10px;border-radius:8px;color:var(--soft)}
+.filtros .quitar:hover{background:var(--line)}
+.filtros .mas-f{all:unset;cursor:pointer;font-size:13px;color:var(--soft);padding:4px 6px;border-radius:6px;align-self:flex-start}
+.filtros .mas-f:hover{background:var(--line)}
+.velo{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+.pop{background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.2);width:min(520px,100%);max-height:80vh;display:flex;flex-direction:column;gap:10px;padding:16px}
+.pop h2{font-size:15px;margin:0}.pop p{margin:0}
+.pop textarea{flex:1;min-height:200px;max-height:55vh;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;font-size:15px;line-height:1.5;background:var(--bg);color:var(--ink)}
+.pop .acc{display:flex;gap:8px;justify-content:flex-end}
+.nt td.ro .v{cursor:default;color:var(--soft)}
+.nt .fijo{position:sticky;left:0;z-index:1;box-shadow:1px 0 0 var(--line)}
+.nt th.fijo{z-index:3}
+.nt tbody tr:hover td{background:var(--panel)}
+.nt td.editando{outline:2px solid #2383e2;outline-offset:-2px}
+.nt td input:not([type=checkbox]),.nt td select,.nt td textarea{display:block;width:100%;min-width:180px;border:0;outline:0;font:inherit;padding:8px 10px;background:var(--bg);color:var(--ink);min-height:36px}
+.nt td textarea{min-height:90px;resize:vertical}
+.nt td .caja{display:flex;align-items:center;padding:8px 10px;min-height:36px}
+.nt td .caja input{width:18px;height:18px;cursor:pointer}
+.falta{color:var(--amber)}
+.head{display:flex;align-items:end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.head h1{font-size:clamp(32px,4vw,44px);line-height:1.05}
+.head p{margin:4px 0 0;color:var(--soft)}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.tools input{flex:1 1 240px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:16px;background:var(--bg);min-height:44px}
+.alert{border:1px solid var(--coral);border-radius:14px;padding:14px 16px;margin-bottom:16px;display:grid;gap:4px}
+.alert b{font-family:"Space Grotesk",sans-serif}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font-size:13px;font-weight:600;color:var(--soft);padding:8px 10px;border-bottom:1px solid var(--ink)}
+td{padding:11px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+td.r,th.r{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.who b{display:block;font-weight:600}
+.who span{font-size:13px;color:var(--soft);overflow-wrap:anywhere}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;padding:3px 10px;border-radius:999px;white-space:nowrap;border:1px solid var(--line)}
+.chip.ok{background:var(--mint);color:var(--mint-ink);border-color:var(--mint)}
+.chip.bad{border-color:var(--coral);color:var(--coral)}
+.chip.wait{color:var(--amber);border-color:currentColor}
+.muted{color:var(--soft)}
+.small{font-size:13px}
+.state{border:1px dashed var(--line);border-radius:18px;padding:32px;display:grid;gap:10px;max-width:680px}
+.state h2{font-size:26px}
+.state ol{margin:0;padding-left:20px}
+.cal-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px}
+.cal-head h1{font-size:clamp(32px,4vw,44px);line-height:1.05;margin-right:auto;text-transform:capitalize}
+.cal-head p{width:100%;margin:0;color:var(--soft)}
+.nav-btn{width:44px;padding:0;font-size:20px}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1px solid var(--line);border-left:1px solid var(--line)}
+.cal .dow{font-size:13px;color:var(--soft);padding:6px 8px;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.day{min-height:118px;padding:6px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:4px}
+.day.out{background:var(--panel)}
+.day.out .dn{color:var(--soft)}
+.dn{font-size:13px;font-weight:600;align-self:flex-start;padding:1px 7px;border-radius:999px}
+.day.hoy .dn{background:var(--coral);color:#fff}
+.ev{all:unset;box-sizing:border-box;display:block;width:100%;cursor:pointer;font-size:13px;line-height:1.3;padding:5px 7px;border-radius:7px;border-left:3px solid #d79a1e;background:var(--panel);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev.pub{border-left-color:var(--mint-ink);background:color-mix(in srgb,var(--mint) 45%,var(--bg))}
+.ev:hover{outline:1px solid var(--ink)}
+.ev{cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none}
+.ev.arrastra{opacity:.35}
+.fantasma{position:fixed;z-index:20;pointer-events:none;max-width:220px;box-shadow:0 8px 24px rgba(0,0,0,.25);transform:rotate(-2deg);cursor:grabbing}
+body.arrastrando,body.arrastrando *{cursor:grabbing!important}
+.day.sobre{background:color-mix(in srgb,var(--mint) 35%,var(--bg));outline:2px dashed var(--mint-ink);outline-offset:-3px}
+.ev:focus-visible{outline:2px solid var(--ink)}
+.ev[aria-current=true]{outline:2px solid var(--ink)}
+.agenda{display:none}
+.ag-row{all:unset;box-sizing:border-box;display:grid;grid-template-columns:3.6em minmax(0,1fr);gap:12px;width:100%;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.ag-row .num{font-size:26px;line-height:1}
+.ag-row span.small{display:block;color:var(--soft)}
+.sinfecha{margin-top:18px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{all:unset;cursor:pointer;padding:8px 14px;font-size:14px;min-height:28px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button:focus-visible{outline:2px solid var(--coral)}
+.lista .ag-row .num{font-size:20px}
+.lista h2{font-size:15px;margin:22px 0 2px;color:var(--soft);text-transform:capitalize}
+.lista-tools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.lista-tools input{flex:1 1 260px}
+.velo{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:8}
+.panel{position:fixed;top:0;right:0;bottom:0;width:min(920px,100%);background:var(--bg);border-left:1px solid var(--line);z-index:9;display:flex;flex-direction:column;box-shadow:-12px 0 32px rgba(0,0,0,.12)}
+.p-top{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line)}
+.estado{font-size:13px;color:var(--soft);margin-right:auto}
+.estado.mal{color:var(--coral)}
+.p-body{overflow:auto;padding:40px clamp(18px,7vw,96px) 120px}
+.pg{max-width:720px;margin:0 auto}
+.pg-t{font:700 clamp(30px,4.5vw,42px)/1.12 "Space Grotesk",Inter,sans-serif;letter-spacing:-.02em;margin:0 0 22px;outline:none;overflow-wrap:anywhere}
+[contenteditable][data-ph]:empty::before{content:attr(data-ph);color:var(--soft);opacity:.6}
+.props summary{font-size:13px;font-weight:600;color:var(--soft);list-style:none;min-height:30px;display:flex;align-items:center;gap:6px}
+.props summary::-webkit-details-marker{display:none}
+.props summary::before{content:"▸";transition:transform .15s}
+.props[open] summary::before{transform:rotate(90deg)}
+.prop{display:grid;grid-template-columns:150px minmax(0,1fr);align-items:center;gap:8px;min-height:40px}
+.prop>span{font-size:14px;color:var(--soft)}
+.prop>select,.prop>label{justify-self:start}
+.prop input[type=text],.prop input[type=date],.prop select{border:1px solid transparent;border-radius:8px;background:none;font-size:16px;padding:6px 8px;min-height:38px;width:100%;max-width:360px}
+.prop input:hover,.prop select:hover{background:var(--panel)}
+.prop input:focus,.prop select:focus{border-color:var(--line);background:var(--bg)}
+.prop select{appearance:none;cursor:pointer;font-weight:600;width:auto}
+.pill-pub{color:var(--mint-ink);background:var(--mint)!important;border-radius:999px!important}
+.pill-pen{color:#8a5a00;background:#fbe7bd!important;border-radius:999px!important}
+.prop input[type=checkbox]{width:20px;height:20px;margin:0 8px;accent-color:var(--ink)}
+.sep{border:0;border-top:1px solid var(--line);margin:18px 0 10px}
+.tb{display:flex;gap:4px;flex-wrap:wrap;position:sticky;top:-40px;background:var(--bg);padding:6px 0;z-index:1}
+.tb button{border:1px solid var(--line);background:var(--bg);border-radius:8px;min-height:36px;padding:0 10px;font-size:14px;font-weight:600;cursor:pointer}
+.tb button:hover{background:var(--panel)}
+.doc{outline:none;min-height:40vh;font-size:16px;line-height:1.65;overflow-wrap:anywhere;padding-top:6px}
+.doc h2,.doc h3,.doc h4{font-family:"Space Grotesk",sans-serif;line-height:1.2;margin:22px 0 6px}
+.doc h2{font-size:26px}.doc h3{font-size:20px}.doc h4{font-size:17px}
+.doc p{margin:0 0 6px;min-height:1.65em}
+.doc ul{margin:0 0 8px;padding-left:22px}
+.doc hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+.doc a{color:inherit;text-decoration:underline}
+.confirm{border:1px solid var(--coral);border-radius:12px;padding:14px;margin-bottom:18px}
+.day{position:relative}
+.add{position:absolute;top:4px;right:4px;width:26px;height:26px;border-radius:7px;border:1px solid var(--line);background:var(--bg);cursor:pointer;opacity:0;font-size:16px;line-height:1}
+.day:hover .add,.add:focus-visible{opacity:1}
+@media(hover:none){.add{opacity:.6}}
+@media(max-width:600px){.prop{grid-template-columns:110px minmax(0,1fr)}.p-body{padding-top:24px}}
+.md{font-size:15px;line-height:1.6;border-top:1px solid var(--line);padding-top:14px;overflow-wrap:anywhere}
+.md h3,.md h4,.md h5{font-family:"Space Grotesk",sans-serif;margin:18px 0 6px;line-height:1.2}
+.md h3{font-size:20px}.md h4{font-size:17px}.md h5{font-size:15px}
+.md p{margin:0 0 8px}
+.md ul{margin:0 0 8px;padding-left:20px}
+.md hr{border:0;border-top:1px solid var(--line);margin:14px 0}
+.md a{color:inherit}
+@media(max-width:860px){.grid{grid-template-columns:1fr}.field{position:static}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:8px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:3px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--soft);text-align:left}.stack td.who{display:block;text-align:left}.stack td.who::before{content:none}.sync{width:100%}}
+@media(max-width:700px){.cal-head h1{width:100%}.cal{display:none}.agenda{display:block}.row2{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:no-preference){.stack-bar span{transition:width .5s ease}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header class="top">
+  <div class="logo"><i></i>Brain</div>
+  <nav class="tabs" aria-label="Secciones">
+    <button type="button" data-v="membresias">Membresías</button>
+    <button type="button" data-v="sesiones">Sesiones en vivo</button>
+  </nav>
+  <div class="sync"><span id="sync">Conectando con n8n…</span><button type="button" class="btn" id="reload">Actualizar</button></div>
+</header>
+<main id="main" aria-live="polite"><p class="muted">Cargando…</p></main>
+<div id="panel"></div>
+<script>
+function puertaBrain() {
+  document.getElementById("main").innerHTML = `<form id="puerta" class="state" style="max-width:420px;margin:12vh auto">
+    <h2>Entrar a Brain</h2><p>Escribe tu llave. Este navegador la recordará.</p>
+    <input id="llave" type="password" autocomplete="current-password" aria-label="Llave de Brain" placeholder="Llave"
+      style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;border:1px solid #333;background:#111;color:#eee;font:inherit">
+    <p id="puerta-msg" class="muted small" role="status"></p><button class="btn" type="submit">Entrar</button></form>`;
+  const f = document.getElementById("puerta"), msg = document.getElementById("puerta-msg");
+  document.getElementById("llave").focus();
+  f.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const k = document.getElementById("llave").value.trim();
+    if (!k) return;
+    msg.textContent = "Revisando…";
+    try {
+      const r = await fetch("https://metaedit.app.n8n.cloud/webhook/brain-api", { method: "POST",
+        headers: { "Content-Type": "application/json", "x-brain-key": k }, body: JSON.stringify({ accion: "sesion", id: "0".repeat(32) }) });
+      if (!r.ok) { msg.textContent = "Esa llave no es válida."; return; }
+      localStorage.setItem("brain-llave", k); location.reload();
+    } catch { msg.textContent = "No hay conexión con n8n. Revisa tu internet."; }
+  });
+}
+</script>
+<script>
+{const API_WORKFLOW = "plMeLVBCKmnd35oW";
+let API_KEY = ""; try { API_KEY = localStorage.getItem("brain-llave") || ""; } catch {}
+if (!API_KEY) { puertaBrain(); throw "sin llave"; }
+const SERVER = "n8n";
+const ESTADOS = [
+  ["Activo", "var(--mint-ink)", "ok"],
+  ["Pendiente de vincular", "#d79a1e", "wait"],
+  ["Solicitud de cancelación", "#7a7a7a", ""],
+  ["Vencido", "var(--coral)", "bad"],
+  ["Cancelado", "rgba(11,59,34,.28)", ""],
+];
+const hoy0 = new Date();
+const S = { v: "membresias", mem: null, ses: null, err: {}, filtro: "", q: "", leido: {},
+  mes: new Date(hoy0.getFullYear(), hoy0.getMonth(), 1), modo: "cal", qs: "", pend: null, sel: null, det: {}, ed: null, ocupado: false, borrar: false, aviso: null, creando: false };
+const esc = (x) => String(x ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const MES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const fecha = (iso) => { const d = new Date(iso); return isNaN(d) ? "—" : `${d.getDate()} ${MES[d.getMonth()]}`; };
+const fechaDia = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s || ""); return m ? new Date(+m[1], +m[2] - 1, +m[3]) : null; };
+const proximo = (iso) => { const d = new Date(iso); if (isNaN(d)) return null; d.setMonth(d.getMonth() + 1); return d; };
+const hace = (iso) => { const d = new Date(iso); if (isNaN(d)) return ""; const m = Math.round((Date.now() - d) / 60000); return m < 1 ? "hace un momento" : m < 60 ? `hace ${m} min` : `a las ${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const chipEstado = (e) => { const x = ESTADOS.find((s) => s[0] === e); return `<span class="chip ${x ? x[2] : ""}">${esc(e || "Sin estado")}</span>`; };
+
+// Busca dentro de la respuesta del conector el paquete que arma el workflow
+function paquete(v, prof = 0) {
+  if (!v || prof > 20) return null;
+  if (typeof v === "string") { try { return paquete(JSON.parse(v), prof + 1); } catch { return null; } }
+  if (Array.isArray(v)) { for (const x of v) { const r = paquete(x, prof + 1); if (r) return r; } return null; }
+  if (typeof v === "object") {
+    if (typeof v.tipo === "string") return v;
+    for (const k of Object.keys(v)) { const r = paquete(v[k], prof + 1); if (r) return r; }
+  }
+  return null;
+}
+const MENSAJES = {
+  server_not_connected: "El conector de n8n no está conectado en tu cuenta. Revísalo en claude.ai, Ajustes, Conectores.",
+  needs_reauth: "El conector de n8n necesita volver a iniciar sesión. Reconéctalo en claude.ai, Ajustes, Conectores.",
+  approval_required: "Brain necesita tu permiso para usar el conector de n8n. Toca Actualizar y acepta.",
+  not_in_manifest: "No le diste permiso a Brain para usar n8n en esta vista.",
+  blocked_by_policy: "La herramienta de n8n no está disponible para esta página.",
+  server_unavailable: "n8n no respondió a tiempo. Toca Actualizar en un momento.",
+  sin_datos: "n8n respondió, pero sin datos. Puede que el workflow «(Brain) API de lectura» esté apagado o le falte la credencial de Google Sheets.",
+  sin_red: "No hay conexión con n8n. Revisa tu internet y toca Actualizar.",
+};
+async function pedir(body) {
+  if (typeof body === "string") body = { accion: body };
+  let res;
+  try {
+    res = await fetch("https://metaedit.app.n8n.cloud/webhook/brain-api", {
+      method: "POST", headers: { "Content-Type": "application/json", "x-brain-key": API_KEY }, body: JSON.stringify(body),
+    });
+  } catch { throw { code: "sin_red" }; }
+  const txt = await res.text();
+  if (!res.ok) throw { code: "tool_error", message: /Error in workflow/.test(txt) ? "tu llave no tiene permiso para esto" : `HTTP ${res.status}` };
+  const p = paquete(txt);
+  if (!p) throw { code: "sin_datos" };
+  return p;
+}
+async function cargar(accion) {
+  S.err[accion] = null;
+  try {
+    const p = await pedir(accion);
+    S[accion === "membresias" ? "mem" : "ses"] = p.filas;
+    if (accion === "membresias") S.cols = p.columnas || [];
+    S.leido[accion] = p.leido;
+    if (accion === "sesiones" && S.pend) { pintar(); abrirEnlace(); return; }
+  } catch (e) {
+    S.err[accion] = MENSAJES[e?.code] || (e?.code === "tool_error" ? `n8n devolvió un error: ${e.message || ""}` : "No se pudo leer desde n8n. Toca Actualizar para intentar de nuevo.");
+  }
+  pintar();
+}
+
+function vistaError(msg) {
+  return `<div class="state"><h2>Brain todavía no lee los datos</h2><p>${esc(msg)}</p>
+  <p><button class="btn" onclick="try{localStorage.removeItem('brain-llave')}catch{};location.reload()">Cambiar llave</button></p></div>`;
+}
+// ---------- Membresías: tabla tipo Notion (cada celda se edita con un clic)
+const COLS_BASE = [
+  { c: "Nombre", t: "texto", fijo: true },
+  { c: "Email", t: "texto" },
+  { c: "Estado", t: "estado" },
+  { c: "Fecha de pago", t: "fecha", label: "Último pago" },
+  { c: "_proximo", t: "calc", label: "Próximo cobro" },
+  { c: "Discord ID", t: "texto" },
+  { c: "Stripe Customer ID", t: "texto", label: "Stripe Customer" },
+  { c: "Razón de cancelación", t: "texto", largo: true },
+];
+const ICONO = { texto: "Aa", numero: "#", fecha: "◷", casilla: "☑", url: "↗", estado: "▾", calc: "Σ" };
+const TIPOS = [["texto", "Texto"], ["numero", "Número"], ["fecha", "Fecha"], ["casilla", "Casilla"], ["url", "Enlace"]];
+const sinNombre = (r) => !String(r.Nombre || "").trim() || String(r.Nombre).includes("@");
+const fechaLarga = (iso) => { const d = /^\d{4}-\d{2}-\d{2}$/.test(iso || "") ? fechaDia(iso) : new Date(iso); return !iso || isNaN(d) ? "" : `${d.getDate()} ${MES[d.getMonth()]} ${d.getFullYear()}`; };
+function columnas() {
+  const propias = (S.cols || []).map((x) => ({ c: x.nombre, t: x.tipo, propia: true, largo: x.nombre === "Notas" }));
+  return [...COLS_BASE, ...propias.filter((x) => x.c !== "Notas"), ...propias.filter((x) => x.c === "Notas")];
+}
+function celda(r, col) {
+  const v = col.c === "Razón de cancelación" ? String(r[col.c] ?? "").replace(/<br\s*\/?>/gi, "\n") : (r[col.c] ?? "");
+  if (col.t === "calc") {
+    const px = (r.Estado === "Activo" || r.Estado === "Vencido") ? proximo(r["Fecha de pago"]) : null;
+    return `<td class="ro"><span class="v">${px ? fechaLarga(px.toISOString()) : "—"}</span></td>`;
+  }
+  const base = `data-id="${esc(r["Notion ID"])}" data-c="${esc(col.c)}"`;
+  const cls = [col.fijo ? "fijo" : "", col.largo ? "largo" : ""].join(" ");
+  if (col.t === "casilla") return `<td class="${cls}" ${base}><span class="caja"><input type="checkbox" ${v === "Sí" ? "checked" : ""} aria-label="${esc(col.c)}"></span></td>`;
+  let h;
+  if (col.c === "Nombre" && sinNombre(r)) h = `<span class="falta">Falta el nombre</span>`;
+  else if (col.t === "estado") h = v ? chipEstado(v) : "";
+  else if (col.t === "fecha") h = esc(fechaLarga(v));
+  else if (col.t === "url" && /^https?:\/\//.test(v)) h = `<a href="${esc(v)}" target="_blank" rel="noopener">${esc(v.replace(/^https?:\/\//, ""))}</a>`;
+  else h = esc(String(v).replace(/\s*\n\s*/g, " · "));
+  return `<td class="${cls}" ${base} tabindex="0"><span class="v" title="${col.largo ? "Toca para ver todo" : esc(String(v).slice(0, 300))}">${h}</span></td>`;
+}
+// Orden y filtros de la tabla, como en Notion
+S.orden = null; S.filtros = [];
+const OPS = {
+  texto: [["contiene", "contiene"], ["no_contiene", "no contiene"], ["vacio", "está vacío"], ["no_vacio", "no está vacío"]],
+  estado: [["es", "es"], ["no_es", "no es"]],
+  fecha: [["antes", "antes de"], ["despues", "después de"], ["vacio", "está vacío"], ["no_vacio", "no está vacío"]],
+  casilla: [["si", "está marcada"], ["no", "no está marcada"]],
+};
+const tipoOp = (c) => c.t === "estado" ? "estado" : (c.t === "fecha" || c.t === "calc") ? "fecha" : c.t === "casilla" ? "casilla" : "texto";
+const valorDe = (r, c) => {
+  if (c.c === "_proximo") { const px = (r.Estado === "Activo" || r.Estado === "Vencido") ? proximo(r["Fecha de pago"]) : null; return px ? px.toISOString() : ""; }
+  if (c.c === "Nombre" && sinNombre(r)) return "";
+  return String(r[c.c] ?? "");
+};
+const tiempo = (x) => { if (!x) return NaN; const d = /^\d{4}-\d{2}-\d{2}$/.test(x) ? fechaDia(x) : new Date(x); return d ? d.getTime() : NaN; };
+function cumple(r, f) {
+  const c = columnas().find((x) => x.c === f.c);
+  if (!c) return true;
+  const v = valorDe(r, c), q = String(f.v ?? "").trim().toLowerCase();
+  switch (f.op) {
+    case "contiene": return !q || v.toLowerCase().includes(q);
+    case "no_contiene": return !q || !v.toLowerCase().includes(q);
+    case "vacio": return !v.trim();
+    case "no_vacio": return !!v.trim();
+    case "es": return !f.v || v === f.v;
+    case "no_es": return !f.v || v !== f.v;
+    case "antes": { const a = tiempo(v), b = tiempo(f.v); return !f.v || (!isNaN(a) && a < b); }
+    case "despues": { const a = tiempo(v), b = tiempo(f.v); return !f.v || (!isNaN(a) && a >= b + 86400000); }
+    case "si": return v === "Sí";
+    case "no": return v !== "Sí";
+  }
+  return true;
+}
+function ordenar(lista) {
+  if (!S.orden) return lista;
+  const c = columnas().find((x) => x.c === S.orden.c);
+  if (!c) return lista;
+  const k = tipoOp(c), dir = S.orden.dir === "desc" ? -1 : 1;
+  const clave = (r) => k === "fecha" ? tiempo(valorDe(r, c)) : k === "estado" ? ESTADOS.findIndex((e) => e[0] === r.Estado) : valorDe(r, c);
+  return [...lista].sort((a, b) => {
+    const x = clave(a), y = clave(b);
+    const vx = x === "" || (typeof x === "number" && isNaN(x)), vy = y === "" || (typeof y === "number" && isNaN(y));
+    if (vx || vy) return vx === vy ? 0 : vx ? 1 : -1;   // los vacíos siempre al final
+    return (typeof x === "number" ? x - y : String(x).localeCompare(String(y), "es", { sensitivity: "base", numeric: true })) * dir;
+  });
+}
+function vistaFiltros() {
+  if (!S.filtros.length) return "";
+  const cols = columnas();
+  return `<div class="filtros" role="group" aria-label="Filtros">${S.filtros.map((f, i) => {
+    const c = cols.find((x) => x.c === f.c) || cols[0], k = tipoOp(c);
+    const ops = OPS[k].map(([v, t]) => `<option value="${v}" ${f.op === v ? "selected" : ""}>${t}</option>`).join("");
+    let val = "";
+    if (k === "estado") val = `<select data-fv="${i}" aria-label="Valor"><option value="">cualquiera</option>${ESTADOS.map(([e]) => `<option ${f.v === e ? "selected" : ""}>${esc(e)}</option>`).join("")}</select>`;
+    else if (k === "fecha" && (f.op === "antes" || f.op === "despues")) val = `<input type="date" data-fv="${i}" id="fv-${i}" value="${esc(f.v || "")}" aria-label="Fecha">`;
+    else if (k === "texto" && (f.op === "contiene" || f.op === "no_contiene")) val = `<input type="text" data-fv="${i}" id="fv-${i}" value="${esc(f.v || "")}" placeholder="Escribe un valor" aria-label="Valor">`;
+    return `<div class="fila"><span class="y">${i ? "y" : "Donde"}</span>
+      <select data-fc="${i}" aria-label="Propiedad">${cols.map((x) => `<option value="${esc(x.c)}" ${x.c === c.c ? "selected" : ""}>${esc(x.label || x.c)}</option>`).join("")}</select>
+      <select data-fo="${i}" aria-label="Condición">${ops}</select>${val}
+      <button type="button" class="quitar" data-fq="${i}" aria-label="Quitar este filtro">×</button></div>`;
+  }).join("")}<button type="button" class="mas-f" id="mas-filtro">+ Añadir otro filtro</button></div>`;
+}
+function vistaPop() {
+  if (!S.pop) return "";
+  const r = S.mem?.find((x) => x["Notion ID"] === S.pop.id), c = columnas().find((x) => x.c === S.pop.c);
+  if (!r || !c) return "";
+  const v = String(r[c.c] ?? "").replace(/<br\s*\/?>/gi, "\n");
+  return `<div class="velo" id="velo"><div class="pop" role="dialog" aria-modal="true" aria-labelledby="pop-t">
+    <h2 id="pop-t">${esc(c.label || c.c)}</h2><p class="small muted">${esc(sinNombre(r) ? r.Email : r.Nombre)}</p>
+    <textarea id="pop-txt" aria-label="${esc(c.label || c.c)}">${esc(v)}</textarea>
+    <div class="acc"><button type="button" class="btn" id="pop-no">Cerrar</button><button type="button" class="btn pri" id="pop-si">Guardar</button></div></div></div>`;
+}
+function vistaMembresias() {
+  if (S.err.membresias && !S.mem) return vistaError(S.err.membresias);
+  if (!S.mem) return `<p class="muted">Leyendo membresías desde n8n…</p>`;
+  const filas = S.mem;
+  const cuenta = Object.fromEntries(ESTADOS.map(([e]) => [e, filas.filter((r) => r.Estado === e).length]));
+  const total = filas.length || 1;
+  const activos = cuenta["Activo"] || 0;
+  const q = S.q.trim().toLowerCase();
+  const cols = columnas();
+  const lista = filas
+    .filter((r) => (!S.filtro || (S.filtro === "__sinnombre" ? sinNombre(r) && r.Estado !== "Cancelado" : r.Estado === S.filtro)) && (!q || cols.some((c) => String(r[c.c] ?? "").toLowerCase().includes(q))) && S.filtros.every((f) => cumple(r, f)))
+    .sort((a, b) => (ESTADOS.findIndex((s) => s[0] === a.Estado) - ESTADOS.findIndex((s) => s[0] === b.Estado)) || String(b["Fecha de pago"]).localeCompare(String(a["Fecha de pago"])));
+  const vista = ordenar(lista);
+  const pendientes = filas.filter((r) => r.Estado === "Pendiente de vincular");
+  const vencidos = filas.filter((r) => r.Estado === "Vencido");
+  const faltan = filas.filter((r) => r.Estado !== "Cancelado" && sinNombre(r));
+  const quien = (r) => esc(sinNombre(r) ? r.Email : r.Nombre);
+  const avisos = [];
+  if (pendientes.length) avisos.push(`<div class="alert"><b>${pendientes.length} ${pendientes.length === 1 ? "persona pagó y no ha vinculado" : "personas pagaron y no han vinculado"} Discord</b><span class="small">${pendientes.map(quien).join(", ")}. Si pasan unos días, pídeles que usen el botón del correo de bienvenida o reenvíales el acceso.</span></div>`);
+  if (vencidos.length) avisos.push(`<div class="alert"><b>${vencidos.length} ${vencidos.length === 1 ? "pago vencido" : "pagos vencidos"}</b><span class="small">Stripe sigue reintentando el cobro: ${vencidos.map(quien).join(", ")}.</span></div>`);
+  if (faltan.length) avisos.push(`<div class="alert"><b>${faltan.length} ${faltan.length === 1 ? "miembro sin nombre" : "miembros sin nombre"}</b><span class="small">Stripe aún no tenía su nombre. Brain lo completa solo unos minutos después del pago; si no aparece, toca su celda de Nombre.</span><button type="button" class="lnk" data-f="__sinnombre">${S.filtro === "__sinnombre" ? "Ver todos" : "Ver solo los que faltan"}</button></div>`);
+  const opt = TIPOS.map(([v, t]) => `<option value="${v}">${t}</option>`).join("");
+  return `<div class="dash">
+  <aside class="field">
+    <p class="small">Miembros activos</p>
+    <p class="big num">${activos}</p>
+    <div class="stack-bar" role="img" aria-label="Reparto de ${filas.length} membresías por estado">${ESTADOS.map(([e, c]) => `<span style="width:${(cuenta[e] / total) * 100}%;background:${c}"></span>`).join("")}</div>
+    <div class="legend">${ESTADOS.map(([e, c]) => `<button type="button" data-f="${esc(e)}" aria-pressed="${S.filtro === e}"><span class="dot" style="background:${c}"></span>${esc(e)}<b>${cuenta[e]}</b></button>`).join("")}</div>
+    <p class="small">${filas.length} membresías por Stripe en total. Toca un estado para filtrar la tabla.</p>
+  </aside>
+  <div class="avisos">${avisos.join("") || `<p class="muted">Todo en orden: nadie pendiente ni vencido.</p>`}</div>
+  </div>
+  <div class="head"><div><h1>Membresías</h1><p>MetaEdit Community, pagos por Stripe · toca una celda para editarla</p></div></div>
+  <div class="nt-tools"><input type="search" id="q" placeholder="Buscar en la tabla" value="${esc(S.q)}" aria-label="Buscar en la tabla">
+    ${S.filtro ? `<button type="button" class="btn" id="limpiar">Quitar filtro: ${esc(S.filtro === "__sinnombre" ? "Sin nombre" : S.filtro)}</button>` : ""}
+    <button type="button" class="btn" id="abrir-filtro" aria-pressed="${S.filtros.length > 0}">Filtro${S.filtros.length ? ` · ${S.filtros.length}` : ""}</button>
+    ${S.orden ? `<button type="button" class="btn" id="quitar-orden">Quitar orden</button>` : ""}
+    <button type="button" class="btn" id="abrir-col">+ Propiedad</button></div>
+  ${vistaFiltros()}
+  ${S.nuevaCol ? `<form class="nueva-col" id="form-col"><input id="col-nombre" placeholder="Nombre de la propiedad" maxlength="60" required aria-label="Nombre de la propiedad"><select id="col-tipo" aria-label="Tipo">${opt}</select><button class="btn pri" ${S.creandoCol ? "disabled" : ""}>${S.creandoCol ? "Creando…" : "Crear"}</button><button type="button" class="btn" id="cerrar-col">Cancelar</button></form>` : ""}
+  ${S.borrarCol ? `<div class="alert"><b>¿Eliminar la propiedad «${esc(S.borrarCol)}»?</b><span class="small">Se borra la columna y lo que tenga escrito en todas las membresías. No se puede deshacer.</span><div class="acc"><button type="button" class="btn del solid" id="si-col">Sí, eliminar</button> <button type="button" class="btn" id="no-col">Cancelar</button></div></div>` : ""}
+  <div class="nt-wrap"><table class="nt"><thead><tr>${cols.map((c) => `<th class="${c.fijo ? "fijo" : ""}" aria-sort="${S.orden?.c === c.c ? (S.orden.dir === "asc" ? "ascending" : "descending") : "none"}"><button type="button" class="ord" data-orden="${esc(c.c)}" title="Ordenar por ${esc(c.label || c.c)}"><span class="ico" aria-hidden="true">${ICONO[c.t] || "Aa"}</span>${esc(c.label || c.c)}${S.orden?.c === c.c ? `<span class="flecha" aria-hidden="true">${S.orden.dir === "asc" ? "↑" : "↓"}</span>` : ""}</button>${c.propia ? `<button type="button" class="x" data-borrar-col="${esc(c.c)}" aria-label="Eliminar la propiedad ${esc(c.c)}">×</button>` : ""}</th>`).join("")}<th class="mas"><button type="button" id="mas-col" aria-label="Añadir propiedad">+</button></th></tr></thead>
+  <tbody>${vista.map((r) => `<tr>${cols.map((c) => celda(r, c)).join("")}<td></td></tr>`).join("") || `<tr><td colspan="${cols.length + 1}"><span class="v muted">Nadie coincide con la búsqueda o los filtros.</span></td></tr>`}</tbody></table></div>
+  <p class="small muted" style="margin-top:10px">${lista.length} de ${filas.length} membresías.</p>${vistaPop()}`;
+}
+
+// Edición de celdas: se guarda sola en Brain, una por una
+S.cola = Promise.resolve();
+function guardarCelda(id, campo, valor) {
+  const r = S.mem.find((x) => x["Notion ID"] === id);
+  if (!r) return;
+  const antes = r[campo] ?? "";
+  if (String(antes) === String(valor)) { pintar(); return; }
+  r[campo] = valor; pintar();
+  const sync = () => document.getElementById("sync");
+  sync().textContent = "Guardando…";
+  S.cola = S.cola.then(() => pedir({ accion: "editar_membresia", id, campo, valor }))
+    .then(() => { sync().textContent = "Guardado en Brain"; })
+    .catch((e) => { r[campo] = antes; pintar(); sync().textContent = (MENSAJES[e?.code] || e?.message || "No se pudo guardar.") + " Se dejó el valor anterior."; });
+}
+function editarCelda(td) {
+  if (td.classList.contains("editando") || td.classList.contains("ro")) return;
+  const id = td.dataset.id, campo = td.dataset.c;
+  const col = columnas().find((c) => c.c === campo);
+  const r = S.mem.find((x) => x["Notion ID"] === id);
+  if (!col || !r || col.t === "casilla") return;
+  if (col.largo) { S.pop = { id, c: campo }; pintar(); const t = document.getElementById("pop-txt"); t?.focus(); t?.setSelectionRange(0, 0); t && (t.scrollTop = 0); return; }
+  const v = String(r[campo] ?? "");
+  td.classList.add("editando");
+  let el;
+  if (col.t === "estado") el = `<select>${ESTADOS.map(([e]) => `<option ${e === v ? "selected" : ""}>${esc(e)}</option>`).join("")}</select>`;
+  else if (col.t === "fecha") el = `<input type="date" value="${esc(/^\d{4}-\d{2}-\d{2}/.test(v) ? v.slice(0, 10) : "")}">`;
+  else if (col.largo) el = `<textarea>${esc(v)}</textarea>`;
+  else el = `<input type="${col.t === "numero" ? "number" : col.t === "url" ? "url" : "text"}" value="${esc(campo === "Nombre" && sinNombre(r) ? "" : v)}" ${campo === "Nombre" ? `placeholder="Nombre de ${esc(r.Email)}"` : ""}>`;
+  td.innerHTML = el;
+  const inp = td.firstElementChild;
+  inp.focus();
+  if (inp.tagName === "INPUT" && inp.type === "text") inp.select();
+  let hecho = false;
+  const fin = (guardar) => {
+    if (hecho) return;
+    hecho = true;
+    let nv = inp.value;
+    if (col.t === "fecha") nv = nv ? (campo === "Fecha de pago" ? nv + "T12:00:00.000-05:00" : nv) : "";
+    else if (col.t !== "estado") nv = nv.replace(/\s+$/, "");
+    if (campo === "Nombre" && !nv.trim()) guardar = false;
+    if (campo === "Fecha de pago" && !nv) guardar = false;
+    if (guardar) guardarCelda(id, campo, nv); else pintar();
+  };
+  inp.addEventListener("blur", () => fin(true));
+  if (inp.tagName === "SELECT") inp.addEventListener("change", () => inp.blur());
+  inp.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") { e.preventDefault(); fin(false); }
+    if (e.key === "Enter" && (inp.tagName !== "TEXTAREA" || e.metaKey || e.ctrlKey)) { e.preventDefault(); inp.blur(); }
+  });
+}
+function enlazarTabla(m) {
+  const t = m.querySelector("table.nt");
+  if (!t) return;
+  for (const b of t.querySelectorAll("[data-orden]")) b.addEventListener("click", () => {
+    const c = b.dataset.orden, o = S.orden;
+    S.orden = !o || o.c !== c ? { c, dir: "asc" } : o.dir === "asc" ? { c, dir: "desc" } : null;
+    pintar();
+  });
+  m.querySelector("#quitar-orden")?.addEventListener("click", () => { S.orden = null; pintar(); });
+  const nuevoFiltro = () => { S.filtros.push({ c: "Nombre", op: "contiene", v: "" }); pintar(); document.getElementById(`fv-${S.filtros.length - 1}`)?.focus(); };
+  m.querySelector("#abrir-filtro")?.addEventListener("click", () => { if (S.filtros.length) { S.filtros = []; pintar(); } else nuevoFiltro(); });
+  m.querySelector("#mas-filtro")?.addEventListener("click", nuevoFiltro);
+  for (const el of m.querySelectorAll("[data-fc]")) el.addEventListener("change", () => {
+    const f = S.filtros[+el.dataset.fc], c = columnas().find((x) => x.c === el.value);
+    f.c = el.value; f.op = OPS[tipoOp(c)][0][0]; f.v = ""; pintar();
+  });
+  for (const el of m.querySelectorAll("[data-fo]")) el.addEventListener("change", () => { S.filtros[+el.dataset.fo].op = el.value; pintar(); });
+  for (const el of m.querySelectorAll("[data-fv]")) el.addEventListener(el.tagName === "SELECT" || el.type === "date" ? "change" : "input", () => { S.filtros[+el.dataset.fv].v = el.value; pintar(); });
+  for (const el of m.querySelectorAll("[data-fq]")) el.addEventListener("click", () => { S.filtros.splice(+el.dataset.fq, 1); pintar(); });
+  const cerrarPop = () => { S.pop = null; pintar(); };
+  m.querySelector("#pop-no")?.addEventListener("click", cerrarPop);
+  m.querySelector("#velo")?.addEventListener("click", (e) => { if (e.target.id === "velo") cerrarPop(); });
+  m.querySelector("#pop-txt")?.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.preventDefault(); cerrarPop(); } });
+  m.querySelector("#pop-si")?.addEventListener("click", () => {
+    const { id, c } = S.pop, txt = document.getElementById("pop-txt").value.replace(/\s+$/, "");
+    S.pop = null; guardarCelda(id, c, txt);
+  });
+  t.addEventListener("click", (e) => {
+    if (e.target.closest("a,input[type=checkbox],.x,#mas-col")) return;
+    const td = e.target.closest("td[data-c]");
+    if (td) editarCelda(td);
+  });
+  t.addEventListener("keydown", (e) => {
+    const td = e.target.closest?.("td[data-c]");
+    if (td && e.target === td && e.key === "Enter") { e.preventDefault(); editarCelda(td); }
+  });
+  for (const cb of t.querySelectorAll("td[data-c] input[type=checkbox]")) cb.addEventListener("change", () => {
+    const td = cb.closest("td");
+    guardarCelda(td.dataset.id, td.dataset.c, cb.checked ? "Sí" : "No");
+  });
+  for (const b of t.querySelectorAll("[data-borrar-col]")) b.addEventListener("click", () => { S.borrarCol = b.dataset.borrarCol; pintar(); });
+  const abrirCol = () => { S.nuevaCol = true; pintar(); document.getElementById("col-nombre")?.focus(); };
+  m.querySelector("#abrir-col")?.addEventListener("click", abrirCol);
+  m.querySelector("#mas-col")?.addEventListener("click", abrirCol);
+  m.querySelector("#cerrar-col")?.addEventListener("click", () => { S.nuevaCol = false; pintar(); });
+  m.querySelector("#form-col")?.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const nombre = document.getElementById("col-nombre").value.trim(), tipo = document.getElementById("col-tipo").value;
+    if (!nombre) return;
+    S.creandoCol = true; pintar();
+    try {
+      const p = await pedir({ accion: "agregar_columna", nombre, tipo });
+      S.cols = [...(S.cols || []), p.columna || { nombre, tipo }];
+      for (const r of S.mem) r[nombre] = "";
+      S.nuevaCol = false;
+      S.creandoCol = false; pintar();
+      document.getElementById("sync").textContent = `Propiedad «${nombre}» creada`;
+    } catch (err) {
+      S.creandoCol = false; pintar();
+      document.getElementById("sync").textContent = (MENSAJES[err?.code] || err?.message || "No se pudo crear la propiedad.") + " Revisa que no exista ya una con ese nombre.";
+    }
+  });
+  m.querySelector("#no-col")?.addEventListener("click", () => { S.borrarCol = null; pintar(); });
+  m.querySelector("#si-col")?.addEventListener("click", async () => {
+    const nombre = S.borrarCol;
+    S.borrarCol = null;
+    let msg;
+    try {
+      await pedir({ accion: "eliminar_columna", nombre });
+      S.cols = (S.cols || []).filter((c) => c.nombre !== nombre);
+      for (const r of S.mem) delete r[nombre];
+      msg = `Propiedad «${nombre}» eliminada`;
+    } catch (err) { msg = MENSAJES[err?.code] || err?.message || "No se pudo eliminar la propiedad."; }
+    pintar();
+    document.getElementById("sync").textContent = msg;
+  });
+}
+const DIAS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+const MESES = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const tituloDe = (r) => r["Título"] || r.Nombre || "Sesión en vivo";
+const pub = (r) => r["Publicación"] === "Publicado";
+function vistaSesiones() {
+  if (S.err.sesiones && !S.ses) return vistaError(S.err.sesiones);
+  if (!S.ses) return `<p class="muted">Leyendo sesiones desde n8n…</p>`;
+  const y = S.mes.getFullYear(), m = S.mes.getMonth();
+  const porDia = {};
+  for (const r of S.ses) if (r.Fecha) (porDia[r.Fecha] = porDia[r.Fecha] || []).push(r);
+  const delMes = S.ses.filter((r) => fechaDia(r.Fecha)?.getMonth() === m && fechaDia(r.Fecha)?.getFullYear() === y)
+    .sort((a, b) => String(a.Fecha).localeCompare(String(b.Fecha)));
+  const pend = delMes.filter((r) => !pub(r)).length;
+  const inicio = new Date(y, m, 1 - ((new Date(y, m, 1).getDay() + 6) % 7));
+  const semanas = Math.ceil(((new Date(y, m, 1).getDay() + 6) % 7 + new Date(y, m + 1, 0).getDate()) / 7);
+  const hoy = iso(new Date());
+  const ev = (r) => `<button type="button" class="ev ${pub(r) ? "pub" : ""}" data-s="${esc(r["Notion ID"])}" aria-current="${S.sel === r["Notion ID"]}" title="${esc(tituloDe(r))}">${esc(tituloDe(r))}</button>`;
+  const celdas = [];
+  for (let i = 0; i < semanas * 7; i++) {
+    const d = new Date(inicio.getFullYear(), inicio.getMonth(), inicio.getDate() + i), k = iso(d);
+    celdas.push(`<div data-dia="${k}" class="day ${d.getMonth() !== m ? "out" : ""} ${k === hoy ? "hoy" : ""}"><span class="dn">${d.getDate()}</span><button type="button" class="add" data-nueva="${k}" aria-label="Nueva sesión el ${d.getDate()} de ${MESES[d.getMonth()]}">+</button>${(porDia[k] || []).map(ev).join("")}</div>`);
+  }
+  const sinFecha = S.ses.filter((r) => !r.Fecha);
+  const seg = `<div class="seg" role="group" aria-label="Vista"><button type="button" data-modo="cal" aria-pressed="${S.modo === "cal"}">Calendario</button><button type="button" data-modo="lista" aria-pressed="${S.modo === "lista"}">Lista</button></div>`;
+  if (S.modo === "lista") return vistaLista(seg);
+  return `<div class="cal-head">
+    <h1>${MESES[m]} ${y}</h1>
+    ${seg}
+    <button type="button" class="btn nav-btn" data-mes="-1" aria-label="Mes anterior">‹</button>
+    <button type="button" class="btn" data-mes="0">Hoy</button>
+    <button type="button" class="btn nav-btn" data-mes="1" aria-label="Mes siguiente">›</button>
+    <button type="button" class="btn pri" data-nueva="${iso(new Date())}" ${S.creando ? "disabled" : ""}>${S.creando ? "Creando…" : "+ Nueva sesión"}</button>
+    <p>${delMes.length} ${delMes.length === 1 ? "sesión" : "sesiones"} este mes · ${pend} sin publicar en HeartBeat · toca una sesión para abrirla o arrástrala a otro día para cambiar su fecha</p>
+  </div>
+  <div class="cal" role="grid" aria-label="Calendario de ${MESES[m]}">${["lun", "mar", "mié", "jue", "vie", "sáb", "dom"].map((d) => `<div class="dow">${d}</div>`).join("")}${celdas.join("")}</div>
+  <div class="agenda">${delMes.map((r) => { const d = fechaDia(r.Fecha); return `<button type="button" class="ag-row" data-s="${esc(r["Notion ID"])}"><span class="num">${d.getDate()}</span><span><b>${esc(tituloDe(r))}</b><span class="small">${DIAS[d.getDay()]} · ${pub(r) ? "Publicado" : "Sin publicar"}${r.Material ? " · " + esc(r.Material) : ""}${r["En Drive"] === "Sí" ? " · En Drive" : ""}</span></span></button>`; }).join("") || `<p class="muted">No hay sesiones en ${MESES[m]}.</p>`}</div>
+  ${sinFecha.length ? `<div class="sinfecha"><p class="small muted">Sin fecha</p>${sinFecha.map(ev).join("")}</div>` : ""}`;
+}
+
+function vistaLista(seg) {
+  const sinTildes = (x) => String(x || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const q = sinTildes(S.qs).trim();
+  const filas = S.ses.filter((r) => !q || sinTildes([tituloDe(r), r.Nombre, r.Fecha, r["Publicación"], r.Material].join(" ")).includes(q))
+    .sort((a, b) => String(b.Fecha || "").localeCompare(String(a.Fecha || "")));
+  let html = "", grupo = "";
+  for (const r of filas) {
+    const d = fechaDia(r.Fecha), g = d ? `${MESES[d.getMonth()]} ${d.getFullYear()}` : "Sin fecha";
+    if (g !== grupo) { html += `<h2>${g}</h2>`; grupo = g; }
+    html += `<button type="button" class="ag-row" data-s="${esc(r["Notion ID"])}"><span class="num">${d ? d.getDate() : "—"}</span><span><b>${esc(tituloDe(r))}</b><span class="small">${d ? DIAS[d.getDay()] + " · " : ""}${pub(r) ? "Publicado" : "Sin publicar"}${r.Nombre ? " · " + esc(r.Nombre) : ""}${r.Material ? " · " + esc(r.Material) : ""}${r["En Drive"] === "Sí" ? " · En Drive" : ""}</span></span></button>`;
+  }
+  return `<div class="cal-head"><h1>Todas las sesiones</h1>${seg}
+    <button type="button" class="btn pri" data-nueva="${iso(new Date())}" ${S.creando ? "disabled" : ""}>${S.creando ? "Creando…" : "+ Nueva sesión"}</button>
+    <p>${S.ses.length} sesiones en Brain${q ? ` · ${filas.length} coinciden` : ""} · de la más nueva a la más antigua</p></div>
+  <div class="lista-tools"><input type="search" id="qs" placeholder="Buscar por título, profesor o fecha (2025-10)" value="${esc(S.qs)}" aria-label="Buscar sesión"></div>
+  <div class="lista">${html || `<p class="muted">Ninguna sesión coincide con «${esc(S.qs)}».</p>`}</div>`;
+}
+
+// ---------- Mover una sesión arrastrándola a otro día
+async function mover(id, dia) {
+  const r = S.ses.find((x) => x["Notion ID"] === id);
+  if (!r || r.Fecha === dia || !/^\d{4}-\d{2}-\d{2}$/.test(dia)) return;
+  const antes = { Fecha: r.Fecha, "Título": r["Título"] };
+  const corta = (f) => { const d = fechaDia(f); return d ? `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getFullYear()).slice(2)}` : ""; };
+  let titulo = r["Título"] || "";
+  if (antes.Fecha && titulo.startsWith(corta(antes.Fecha))) titulo = corta(dia) + titulo.slice(8);
+  r.Fecha = dia; r["Título"] = titulo; pintar();
+  const sync = document.getElementById("sync");
+  sync.textContent = "Moviendo la sesión…";
+  try {
+    const p = await pedir({ accion: "editar_sesion", id, cambios: { fecha: dia, titulo, nombre: r.Nombre || "",
+      material: r.Material || "", publicacion: pub(r) ? "Publicado" : "Pendiente", enDrive: r["En Drive"] === "Sí" } });
+    if (p.fila) Object.assign(r, p.fila);
+    pintar(); document.getElementById("sync").textContent = "Sesión movida al " + fecha(dia + "T12:00:00");
+  } catch (e) {
+    Object.assign(r, antes); pintar();
+    document.getElementById("sync").textContent = (MENSAJES[e?.code] || e?.message || "No se pudo mover la sesión.") + " Quedó en su día original.";
+  }
+}
+// Arrastre con el mouse (eventos de puntero: funciona dentro de la app de Claude, donde el arrastre nativo no)
+const A = { id: null, el: null, x: 0, y: 0, activo: false, fantasma: null, dia: null, soltado: 0 };
+function diaBajo(x, y) { return document.elementFromPoint(x, y)?.closest?.(".day[data-dia]") || null; }
+function marcarDia(d) { if (A.dia === d) return; A.dia?.classList.remove("sobre"); A.dia = d; d?.classList.add("sobre"); }
+function enlazarArrastre(m) {
+  for (const b of m.querySelectorAll(".cal .ev[data-s]")) {
+    b.addEventListener("pointerdown", (e) => {
+      if (e.button !== 0) return;
+      Object.assign(A, { id: b.dataset.s, el: b, x: e.clientX, y: e.clientY, activo: false });
+    });
+  }
+}
+document.addEventListener("pointermove", (e) => {
+  if (!A.id) return;
+  if (!A.activo) {
+    if (Math.hypot(e.clientX - A.x, e.clientY - A.y) < 6) return;
+    A.activo = true;
+    const r = A.el.getBoundingClientRect();
+    A.fantasma = A.el.cloneNode(true); A.fantasma.classList.add("fantasma");
+    A.fantasma.style.width = r.width + "px"; A.dx = A.x - r.left; A.dy = A.y - r.top;
+    document.body.appendChild(A.fantasma); document.body.classList.add("arrastrando"); A.el.classList.add("arrastra");
+  }
+  e.preventDefault();
+  A.fantasma.style.left = e.clientX - A.dx + "px"; A.fantasma.style.top = e.clientY - A.dy + "px";
+  marcarDia(diaBajo(e.clientX, e.clientY));
+});
+function terminarArrastre(e, soltar) {
+  if (!A.id) return;
+  const { id, activo } = A;
+  const d = activo && soltar ? diaBajo(e.clientX, e.clientY) : null;
+  marcarDia(null); A.fantasma?.remove(); A.el?.classList.remove("arrastra"); document.body.classList.remove("arrastrando");
+  Object.assign(A, { id: null, el: null, activo: false, fantasma: null });
+  if (activo) { A.soltado = Date.now(); if (d) mover(id, d.dataset.dia); }
+}
+document.addEventListener("pointerup", (e) => terminarArrastre(e, true));
+document.addEventListener("pointercancel", (e) => terminarArrastre(e, false));
+document.addEventListener("click", (e) => { if (Date.now() - A.soltado < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+
+// ---------- Enlace de cada sesión (como los links de Notion)
+const URL_BRAIN = "https://claude.ai/artifact/S5GW6qpBgJvFWSQgoJuXrZ";
+const enlace = (id) => `${URL_BRAIN}#sesion-${id}`;
+function marcarHash(h) { if (location.hash.slice(1) !== h) { try { history.replaceState(null, "", "#" + h); } catch {} } }
+async function copiarEnlace() {
+  const u = enlace(S.sel);
+  try { await navigator.clipboard.writeText(u); estado("Enlace copiado"); }
+  catch { const c = document.getElementById("enlace-txt"); if (c) { c.hidden = false; c.select(); } estado("Copia el enlace de abajo"); }
+}
+
+// ---------- Panel de una sesión
+function md(t) {
+  const linea = (x) => esc(x).replace(/\*\*([^*]+)\*\*/g, "<b>$1</b>")
+    .replace(/\[([^\]]+)\]\((https:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  let h = "", ul = false;
+  for (const l of String(t || "").split("\n")) {
+    const li = /^(- |\d+\. )(.*)/.exec(l);
+    if (li && !ul) { h += "<ul>"; ul = true; }
+    if (!li && ul) { h += "</ul>"; ul = false; }
+    if (li) h += `<li>${linea(li[2])}</li>`;
+    else if (/^---\s*$/.test(l)) h += "<hr>";
+    else if (/^#{1,3} /.test(l)) { const n = l.indexOf(" "); h += `<h${n + 1}>${linea(l.slice(n + 1))}</h${n + 1}>`; }
+    else if (l.trim()) h += `<p>${linea(l)}</p>`;
+  }
+  return h + (ul ? "</ul>" : "");
+}
+// Convierte el contenido editable a texto con formato simple (el mismo que guarda la hoja)
+function aMd(root) {
+  const inl = (n) => [...n.childNodes].map((c) => {
+    if (c.nodeType === 3) return c.textContent.replace(/ /g, " ");
+    if (c.nodeType !== 1) return "";
+    const t = c.tagName, x = inl(c);
+    if (t === "BR") return "\n";
+    if ((t === "B" || t === "STRONG") && x.trim()) return "**" + x + "**";
+    if (t === "A" && /^https:\/\//.test(c.getAttribute("href") || "")) return `[${x}](${c.getAttribute("href")})`;
+    return x;
+  }).join("");
+  const out = [];
+  const bloque = (c) => {
+    if (c.nodeType === 3) { if (c.textContent.trim()) out.push(c.textContent); return; }
+    if (c.nodeType !== 1) return;
+    const t = c.tagName;
+    if (t === "H1" || t === "H2") out.push("# " + inl(c).trim());
+    else if (t === "H3") out.push("## " + inl(c).trim());
+    else if (t === "H4" || t === "H5") out.push("### " + inl(c).trim());
+    else if (t === "UL" || t === "OL") for (const li of c.children) out.push("- " + inl(li).replace(/\n/g, " ").trim());
+    else if (t === "HR") out.push("---");
+    else if (t === "DIV" && [...c.children].some((k) => /^(P|DIV|H\d|UL|OL|HR)$/.test(k.tagName))) [...c.childNodes].forEach(bloque);
+    else if (t === "BR") out.push("");
+    else out.push(...inl(c).split("\n"));
+  };
+  [...root.childNodes].forEach(bloque);
+  return out.join("\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+function abrir(id) {
+  const r = S.ses.find((x) => x["Notion ID"] === id);
+  if (!r) return;
+  S.sel = id; S.borrar = false; S.aviso = null; marcarHash("sesion-" + id);
+  S.ed = { titulo: r["Título"] || "", nombre: r.Nombre || "", fecha: r.Fecha || iso(new Date()), material: r.Material || "", publicacion: pub(r) ? "Publicado" : "Pendiente", enDrive: r["En Drive"] === "Sí" };
+  pintar(); pintarPanel();
+  if (!S.det[id]) cargarDetalle(id);
+}
+async function cerrar() {
+  await guardarYa();
+  S.sel = null; S.borrar = false; marcarHash("sesiones"); pintar(); pintarPanel();
+}
+async function crear(fecha) {
+  if (S.creando) return;
+  S.creando = true; pintar();
+  try {
+    const p = await pedir({ accion: "crear_sesion", fecha, titulo: "" });
+    S.ses.push(p.fila);
+    S.det[p.fila["Notion ID"]] = { fila: { ...p.fila, Resumen: "" } };
+    const f = fechaDia(fecha); S.mes = new Date(f.getFullYear(), f.getMonth(), 1);
+    S.creando = false;
+    abrir(p.fila["Notion ID"]);
+    document.querySelector(".pg-t")?.focus();
+  } catch (e) {
+    S.creando = false; pintar();
+    S.err.crear = MENSAJES[e?.code] || e?.message || "No se pudo crear la sesión.";
+    document.getElementById("sync").textContent = S.err.crear + " Toca Actualizar antes de intentarlo otra vez.";
+  }
+}
+async function cargarDetalle(id) {
+  S.det[id] = { cargando: true };
+  pintarPanel();
+  try { const p = await pedir({ accion: "sesion", id }); S.det[id] = { fila: p.fila }; }
+  catch (e) { S.det[id] = { error: MENSAJES[e?.code] || e?.message || "No se pudo leer el contenido." }; }
+  if (S.sel === id) pintarPanel();
+}
+
+// Guardado automático, como en Notion: propiedades y contenido se guardan solos
+const G = { props: { timer: 0, vuelo: null, otra: false }, doc: { timer: 0, vuelo: null, otra: false }, error: null };
+function estado(t, mal) { const e = document.getElementById("estado"); if (e) { e.textContent = t; e.classList.toggle("mal", !!mal); } }
+function programar(tipo, ms) {
+  const q = G[tipo]; clearTimeout(q.timer);
+  q.id = S.sel; q.timer = setTimeout(() => ejecutar(tipo), ms);
+  estado("Sin guardar…");
+}
+async function ejecutar(tipo) {
+  const q = G[tipo]; clearTimeout(q.timer); q.timer = 0;
+  if (q.vuelo) { q.otra = true; return q.vuelo; }
+  const id = q.id;
+  const body = tipo === "props"
+    ? { accion: "editar_sesion", id, cambios: { ...(S.sel === id ? S.ed : q.ed) } }
+    : { accion: "guardar_contenido", id, resumen: q.texto };
+  if (tipo === "props") q.ed = body.cambios;
+  estado("Guardando…");
+  q.vuelo = pedir(body).then((p) => {
+    G.error = null;
+    if (tipo === "props") { const r = S.ses.find((x) => x["Notion ID"] === id); if (r && p.fila) Object.assign(r, p.fila); pintar(); }
+    else if (S.det[id]?.fila) S.det[id].fila.Resumen = body.resumen;
+    estado("Guardado");
+  }).catch((e) => {
+    G.error = tipo;
+    estado((MENSAJES[e?.code] || e?.message || "No se pudo guardar.") + " Se reintentará con tu próximo cambio.", true);
+  }).finally(() => { q.vuelo = null; if (q.otra) { q.otra = false; ejecutar(tipo); } });
+  return q.vuelo;
+}
+async function guardarYa() {
+  const t = [];
+  for (const k of ["props", "doc"]) if (G[k].timer || G[k].vuelo) t.push(ejecutar(k));
+  await Promise.all(t);
+}
+
+function pintarPanel() {
+  const el = document.getElementById("panel");
+  if (!S.sel) { el.innerHTML = ""; return; }
+  const id = S.sel, r = S.ses.find((x) => x["Notion ID"] === id), d = S.det[id] || {}, e = S.ed;
+  const docVivo = el.querySelector(".doc");
+  if (docVivo && el.dataset.id === id && d.fila && el.dataset.listo === "1") { // no rehacer el editor mientras se escribe
+    el.querySelector(".confirm-slot").innerHTML = S.borrar ? confirmHtml(r) : "";
+    enlazarConfirm(el); return;
+  }
+  el.dataset.id = id; el.dataset.listo = d.fila ? "1" : "0";
+  const opt = (v, t, cur) => `<option value="${esc(v)}" ${cur === v ? "selected" : ""}>${t}</option>`;
+  el.innerHTML = `<div class="velo" data-cerrar></div>
+  <aside class="panel" role="dialog" aria-modal="true" aria-label="Sesión en vivo">
+    <div class="p-top"><span class="estado" id="estado">${G.error ? "Hay cambios sin guardar" : "Guardado"}</span>
+      <button type="button" class="btn" id="copiar" title="Enlace para compartir esta sesión">Copiar enlace</button>
+      <button type="button" class="btn del" id="borrar">Eliminar</button>
+      <button type="button" class="btn" data-cerrar>Cerrar</button></div>
+    <div class="p-body"><div class="pg">
+      <input type="text" id="enlace-txt" class="small" readonly hidden value="${esc(enlace(id))}" aria-label="Enlace de la sesión" style="width:100%;margin-bottom:12px">
+      <div class="confirm-slot">${S.borrar ? confirmHtml(r) : ""}</div>
+      <h1 class="pg-t" contenteditable="true" data-ph="Sin título" spellcheck="true">${esc(e.titulo)}</h1>
+      <details class="props" open><summary>Propiedades</summary>
+        <div class="prop"><span>Fecha</span><input type="date" id="p-fecha" value="${esc(e.fecha)}"></div>
+        <div class="prop"><span>Publicación</span><select id="p-pub" class="${e.publicacion === "Publicado" ? "pill-pub" : "pill-pen"}">${opt("Pendiente", "Pendiente", e.publicacion)}${opt("Publicado", "Publicado", e.publicacion)}</select></div>
+        <div class="prop"><span>En Drive</span><label><input type="checkbox" id="p-drive" ${e.enDrive ? "checked" : ""}></label></div>
+        <div class="prop"><span>Material</span><select id="p-mat">${opt("", "Vacío", e.material)}${opt("Con Material", "Con Material", e.material)}${opt("Sin Material", "Sin Material", e.material)}</select></div>
+        <div class="prop"><span>Nombre</span><input type="text" id="p-nombre" value="${esc(e.nombre)}" maxlength="1900"></div>
+      </details>
+      <hr class="sep">
+      ${d.cargando ? `<p class="muted">Cargando el contenido…</p>` : d.error ? `<p class="aviso mal">${esc(d.error)}</p>` : `
+      <div class="tb" role="toolbar" aria-label="Formato">
+        <button type="button" data-cmd="h2">Título</button><button type="button" data-cmd="h3">Subtítulo</button><button type="button" data-cmd="p">Texto</button>
+        <button type="button" data-cmd="ul">• Lista</button><button type="button" data-cmd="b"><b>N</b></button><button type="button" data-cmd="hr">Separador</button>
+      </div>
+      <div class="doc" contenteditable="true" data-ph="Escribe aquí…" spellcheck="true">${md(d.fila?.Resumen || "")}</div>`}
+    </div></div>
+  </aside>`;
+  for (const x of el.querySelectorAll("[data-cerrar]")) x.addEventListener("click", cerrar);
+  const cambio = (k, v, ms) => { S.ed[k] = v; programar("props", ms); };
+  const t = el.querySelector(".pg-t");
+  t.addEventListener("input", () => cambio("titulo", t.textContent.replace(/\s+/g, " ").trim(), 900));
+  t.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); el.querySelector(".doc")?.focus(); } });
+  t.addEventListener("paste", pegarTexto);
+  el.querySelector("#p-fecha").addEventListener("change", (ev) => { if (/^\d{4}-\d{2}-\d{2}$/.test(ev.target.value)) { cambio("fecha", ev.target.value, 0); const f = fechaDia(ev.target.value); S.mes = new Date(f.getFullYear(), f.getMonth(), 1); } });
+  el.querySelector("#p-pub").addEventListener("change", (ev) => { ev.target.className = ev.target.value === "Publicado" ? "pill-pub" : "pill-pen"; cambio("publicacion", ev.target.value, 0); });
+  el.querySelector("#p-drive").addEventListener("change", (ev) => cambio("enDrive", ev.target.checked, 0));
+  el.querySelector("#p-mat").addEventListener("change", (ev) => cambio("material", ev.target.value, 0));
+  el.querySelector("#p-nombre").addEventListener("input", (ev) => cambio("nombre", ev.target.value, 900));
+  el.querySelector("#copiar").addEventListener("click", copiarEnlace);
+  el.querySelector("#borrar").addEventListener("click", () => { S.borrar = true; pintarPanel(); el.querySelector(".p-body").scrollTop = 0; });
+  enlazarConfirm(el);
+  const doc = el.querySelector(".doc");
+  if (doc) {
+    try { document.execCommand("defaultParagraphSeparator", false, "p"); } catch {}
+    doc.addEventListener("input", () => { G.doc.texto = aMd(doc); programar("doc", 1500); });
+    doc.addEventListener("paste", pegarTexto);
+    doc.addEventListener("keydown", atajos);
+    for (const b of el.querySelectorAll("[data-cmd]")) b.addEventListener("mousedown", (ev) => { ev.preventDefault(); formato(b.dataset.cmd); doc.dispatchEvent(new Event("input")); });
+  }
+}
+function confirmHtml(r) {
+  return `<div class="confirm"><p style="margin:0 0 10px"><b>¿Eliminar «${esc(tituloDe(r))}»?</b> Se borra de Brain con todo su contenido y no se puede deshacer.</p>
+  <div class="acc"><button type="button" class="btn del solid" id="si-borrar" ${S.ocupado ? "disabled" : ""}>${S.ocupado ? "Eliminando…" : "Sí, eliminar"}</button><button type="button" class="btn" id="no-borrar">Cancelar</button></div></div>`;
+}
+function enlazarConfirm(el) {
+  el.querySelector("#no-borrar")?.addEventListener("click", () => { S.borrar = false; pintarPanel(); });
+  el.querySelector("#si-borrar")?.addEventListener("click", eliminar);
+}
+function pegarTexto(ev) { ev.preventDefault(); document.execCommand("insertText", false, (ev.clipboardData || window.clipboardData).getData("text/plain")); }
+function formato(c) {
+  if (c === "b") document.execCommand("bold");
+  else if (c === "ul") document.execCommand("insertUnorderedList");
+  else if (c === "hr") document.execCommand("insertHorizontalRule");
+  else document.execCommand("formatBlock", false, c);
+}
+function atajos(ev) {
+  if ((ev.metaKey || ev.ctrlKey) && ev.key.toLowerCase() === "b") { ev.preventDefault(); formato("b"); ev.target.dispatchEvent(new Event("input")); return; }
+  if (ev.key !== " ") return;
+  const sel = getSelection(); if (!sel.rangeCount) return;
+  const nodo = sel.anchorNode, bloqueEl = nodo && (nodo.nodeType === 3 ? nodo.parentElement : nodo).closest("p,div,h2,h3,h4,li");
+  if (!bloqueEl || bloqueEl.classList.contains("doc")) return;
+  const antes = (nodo.textContent || "").slice(0, sel.anchorOffset);
+  const mapa = { "#": "h2", "##": "h3", "###": "h4", "-": "ul", "*": "ul" };
+  if (nodo.nodeType === 3 && mapa[antes] && bloqueEl.textContent.trim() === antes) {
+    ev.preventDefault(); nodo.textContent = nodo.textContent.slice(antes.length);
+    formato(mapa[antes]); ev.target.dispatchEvent(new Event("input"));
+  }
+}
+async function eliminar() {
+  const id = S.sel;
+  S.ocupado = true; pintarPanel();
+  try {
+    clearTimeout(G.props.timer); clearTimeout(G.doc.timer); G.props.timer = G.doc.timer = 0;
+    await pedir({ accion: "eliminar_sesion", id });
+    S.ses = S.ses.filter((x) => x["Notion ID"] !== id);
+    delete S.det[id];
+    S.ocupado = false; S.sel = null; S.borrar = false; marcarHash("sesiones"); pintar(); pintarPanel();
+  } catch (err) {
+    S.ocupado = false; S.borrar = false; pintarPanel();
+    estado((MENSAJES[err?.code] || err?.message || "No se confirmó la eliminación.") + " Toca Actualizar para revisar.", true);
+  }
+}
+function pintar() {
+  for (const b of document.querySelectorAll(".tabs button")) b.setAttribute("aria-current", b.dataset.v === S.v ? "page" : "false");
+  const m = document.getElementById("main");
+  const foco = document.activeElement?.id === "q", focoQs = document.activeElement?.id === "qs";
+  const focoF = /^fv-\d+$/.test(document.activeElement?.id || "") && document.activeElement.type === "text" ? document.activeElement.id : null;
+  m.innerHTML = S.v === "membresias" ? vistaMembresias() : vistaSesiones();
+  const leido = S.leido[S.v === "membresias" ? "membresias" : "sesiones"];
+  document.getElementById("sync").textContent = leido ? `Leído de n8n ${hace(leido)}` : (S.err[S.v] ? "Sin conexión con n8n" : "Conectando con n8n…");
+  const q = document.getElementById("q");
+  if (q) { q.addEventListener("input", (e) => { S.q = e.target.value; pintar(); }); if (foco) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } }
+  const qs = document.getElementById("qs");
+  if (qs) { qs.addEventListener("input", (e) => { S.qs = e.target.value; pintar(); }); if (focoQs) { qs.focus(); qs.setSelectionRange(qs.value.length, qs.value.length); } }
+  for (const b of m.querySelectorAll("[data-modo]")) b.addEventListener("click", () => { S.modo = b.dataset.modo; try { localStorage.setItem("brain-modo", S.modo); } catch {} pintar(); });
+  for (const b of m.querySelectorAll("[data-f]")) b.addEventListener("click", () => { S.filtro = S.filtro === b.dataset.f ? "" : b.dataset.f; pintar(); });
+  document.getElementById("limpiar")?.addEventListener("click", () => { S.filtro = ""; pintar(); });
+  for (const b of m.querySelectorAll("[data-s]")) b.addEventListener("click", () => abrir(b.dataset.s));
+  enlazarArrastre(m);
+  enlazarTabla(m);
+  if (focoF) { const f = document.getElementById(focoF); if (f) { f.focus(); f.setSelectionRange(f.value.length, f.value.length); } }
+  for (const b of m.querySelectorAll("[data-nueva]")) b.addEventListener("click", () => crear(b.dataset.nueva));
+  for (const b of m.querySelectorAll("[data-mes]")) b.addEventListener("click", () => {
+    const n = +b.dataset.mes, h = new Date();
+    S.mes = n ? new Date(S.mes.getFullYear(), S.mes.getMonth() + n, 1) : new Date(h.getFullYear(), h.getMonth(), 1);
+    pintar();
+  });
+}
+function abrirEnlace() {
+  const id = S.pend; S.pend = null;
+  const r = S.ses?.find((x) => x["Notion ID"] === id);
+  if (!r) { document.getElementById("sync").textContent = "No encontré esa sesión en Brain. Puede que la hayan eliminado."; marcarHash("sesiones"); return; }
+  const f = fechaDia(r.Fecha); if (f) S.mes = new Date(f.getFullYear(), f.getMonth(), 1);
+  pintar(); abrir(id);
+}
+function ir(v) {
+  const m = /^sesion-([0-9a-f]{32})$/.exec(v || "");
+  if (m) { S.v = "sesiones"; if (S.sel === m[1]) return; S.pend = m[1]; if (S.ses) { abrirEnlace(); return; } pintar(); cargar("sesiones"); return; }
+  S.v = v === "sesiones" ? "sesiones" : "membresias";
+  if (S.v !== "sesiones" && S.sel) { S.sel = null; pintarPanel(); }
+  marcarHash(S.sel ? "sesion-" + S.sel : S.v);
+  pintar();
+  if (S.v === "membresias" ? !S.mem : !S.ses) cargar(S.v);
+}
+for (const b of document.querySelectorAll(".tabs button")) b.addEventListener("click", () => ir(b.dataset.v));
+document.getElementById("reload").addEventListener("click", () => { if (S.v === "sesiones") { S.det = {}; if (S.sel) cargarDetalle(S.sel); } cargar(S.v); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && S.sel && !S.ocupado) { e.preventDefault(); cerrar(); }
+  if (!S.sel && S.v === "sesiones" && !/INPUT|TEXTAREA/.test(document.activeElement?.tagName || "")) {
+    if (e.key === "ArrowLeft" || e.key === "ArrowRight") { S.mes = new Date(S.mes.getFullYear(), S.mes.getMonth() + (e.key === "ArrowLeft" ? -1 : 1), 1); pintar(); }
+  }
+});
+window.addEventListener("hashchange", () => ir(location.hash.slice(1)));
+try { if (localStorage.getItem("brain-modo") === "lista") S.modo = "lista"; } catch {}
+window.addEventListener("beforeunload", (e) => { if (G.props.timer || G.doc.timer || G.props.vuelo || G.doc.vuelo) { e.preventDefault(); e.returnValue = ""; } });
+ir(location.hash.slice(1));
+}
+</script>
+</body>
+</html>
