@@ -884,8 +884,9 @@ td.vacio { text-align: center; color: var(--muted); padding: 20px 10px; }
       avisar();
     }
     await traer();
-    const refrescar = () => { if (document.visibilityState === "visible") traer().catch(() => undefined); };
-    setInterval(refrescar, 45000);
+    // Ahorro de ejecuciones de n8n: solo se refresca al volver a la pestaña, como mucho cada 10 minutos
+    let ultimoTraer = Date.now();
+    const refrescar = () => { if (document.visibilityState === "visible" && Date.now() - ultimoTraer > 600000) { ultimoTraer = Date.now(); traer().catch(() => undefined); } };
     document.addEventListener("visibilitychange", refrescar);
     window.addEventListener("focus", refrescar);
     async function guardar(p, op, d) {
